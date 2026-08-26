@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Study Planner</title>
+<meta name="description" content="A simple study planner — add subjects, set the time, mark them done.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --board:#1e2e23;
+    --board-2:#25382b;
+    --card:#2a3f31;
+    --card-line: rgba(244,241,234,0.14);
+    --chalk:#f4f1ea;
+    --chalk-dim:#9fb3a6;
+    --yellow:#f2c94c;
+    --coral:#f2795c;
+    --sky:#6fb7e8;
+    --lilac:#c9a8e0;
+    --radius: 14px;
+    font-size: 16px;
+  }
+
+  *{ box-sizing:border-box; }
+  html,body{ margin:0; padding:0; }
+
+  body{
+    min-height:100vh;
+    background:
+      radial-gradient(ellipse at 15% 0%, rgba(244,241,234,0.05), transparent 45%),
+      radial-gradient(ellipse at 85% 100%, rgba(244,241,234,0.04), transparent 40%),
+      var(--board);
+    color:var(--chalk);
+    font-family:'Inter', system-ui, -apple-system, Segoe UI, sans-serif;
+    -webkit-font-smoothing:antialiased;
+    padding: 32px 16px 80px;
+  }
+
+  /* subtle chalk dust texture over everything */
+  body::before{
+    content:"";
+    position:fixed; inset:0;
+    pointer-events:none;
+    opacity:0.05;
+    background-image:
+      radial-gradient(circle, var(--chalk) 1px, transparent 1px);
+    background-size: 3px 3px;
+    mix-blend-mode: overlay;
+    z-index: 0;
+  }
+
+  .wrap{
+    max-width: 640px;
+    margin: 0 auto;
+    position:relative;
+    z-index:1;
+  }
+
+  /* ---------- Hero ---------- */
+  .hero{
+    text-align:center;
+    margin-bottom: 34px;
+  }
+
+  .eyebrow{
+    display:inline-block;
+    font-family:'JetBrains Mono', monospace;
+    font-size: 0.68rem;
+    letter-spacing: 0.22em;
+    font-weight: 700;
+    color: var(--yellow);
+    border: 1px dashed rgba(242,201,76,0.5);
+    border-radius: 999px;
+    padding: 5px 14px;
+    margin-bottom: 14px;
+  }
+
+  h1.logo{
+    font-family:'Caveat', cursive;
+    font-weight:700;
+    font-size: clamp(2.6rem, 8vw, 3.6rem);
+    margin: 0 0 6px;
+    line-height: 1;
+    color: var(--chalk);
+    text-shadow: 0 0 18px rgba(244,241,234,0.12);
+  }
+
+  .subtitle{
+    color: var(--chalk-dim);
+    font-size: 0.95rem;
+    margin: 0 auto 26px;
+    max-width: 380px;
+  }
+
+  .progress-wrap{
+    position:relative;
+    width: 148px;
+    height: 148px;
+    margin: 0 auto;
+  }
+
+  .progress-ring{ width:100%; height:100%; transform: rotate(-90deg); }
+  .progress-ring .track{ fill:none; stroke: rgba(244,241,234,0.1); stroke-width: 9; }
+  .progress-ring .fill{
+    fill:none;
+    stroke: var(--yellow);
+    stroke-width: 9;
+    stroke-linecap: round;
+    filter: url(#chalkRough);
+    transition: stroke-dashoffset 0.5s ease;
+  }
+
+  .progress-label{
+    position:absolute; inset:0;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+  }
+  .progress-label .count{
+    font-family:'JetBrains Mono', monospace;
+    font-weight:700;
+    font-size: 1.5rem;
+  }
+  .progress-label .count small{ font-size: 0.9rem; color: var(--chalk-dim); font-weight:500; }
+  .progress-label .caption{
+    font-size: 0.66rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--chalk-dim);
+    margin-top: 2px;
+  }
+
+  /* ---------- Add form ---------- */
+  .add-form{
+    display:flex;
+    gap:10px;
+    flex-wrap: wrap;
+    background: var(--board-2);
+    border: 1px dashed var(--card-line);
+    border-radius: var(--radius);
+    padding: 14px;
+    margin-bottom: 20px;
+  }
+
+  .add-form input{
+    background: rgba(244,241,234,0.05);
+    border: 1px solid var(--card-line);
+    border-radius: 10px;
+    color: var(--chalk);
+    padding: 12px 14px;
+    font-family:'Inter', sans-serif;
+    font-size: 0.92rem;
+    outline:none;
+  }
+  .add-form input::placeholder{ color: var(--chalk-dim); }
+  .add-form input:focus-visible{
+    border-color: var(--yellow);
+    box-shadow: 0 0 0 3px rgba(242,201,76,0.18);
+  }
+
+  #subjectInput{ flex: 1 1 200px; min-width: 0; }
+  #timeInput{ flex: 0 1 140px; }
+  #timeInput::-webkit-calendar-picker-indicator{ filter: invert(0.9); cursor:pointer; }
+
+  .add-form button{
+    flex: 0 0 auto;
+    background: var(--yellow);
+    color: #2a2007;
+    border: none;
+    border-radius: 10px;
+    padding: 12px 18px;
+    font-weight: 700;
+    font-size: 0.9rem;
+    cursor:pointer;
+    transition: transform 0.15s ease, filter 0.15s ease;
+  }
+  .add-form button:hover{ filter: brightness(1.08); transform: translateY(-1px); }
+  .add-form button:active{ transform: translateY(0); }
+
+  .form-error{
+    width:100%;
+    font-size: 0.8rem;
+    color: var(--coral);
+    display:none;
+  }
+  .form-error.show{ display:block; }
+
+  /* ---------- Toolbar ---------- */
+  .toolbar{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap: 10px;
+    margin-bottom: 14px;
+    flex-wrap: wrap;
+  }
+
+  .filters{ display:flex; gap:6px; }
+  .filters button{
+    background:transparent;
+    border: 1px solid var(--card-line);
+    color: var(--chalk-dim);
+    font-size: 0.78rem;
+    font-weight:600;
+    padding: 7px 13px;
+    border-radius: 999px;
+    cursor:pointer;
+    font-family:'Inter', sans-serif;
+    transition: all 0.15s ease;
+  }
+  .filters button.active{
+    background: var(--chalk);
+    color: var(--board);
+    border-color: var(--chalk);
+  }
+  .filters button:not(.active):hover{ color: var(--chalk); border-color: var(--chalk-dim); }
+
+  #clearDone{
+    background:none;
+    border:none;
+    color: var(--chalk-dim);
+    font-size: 0.78rem;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor:pointer;
+    font-family:'Inter', sans-serif;
+  }
+  #clearDone:hover{ color: var(--coral); }
+
+  /* ---------- List ---------- */
+  .subject-list{
+    list-style:none;
+    margin:0; padding:0;
+    display:flex;
+    flex-direction:column;
+    gap: 12px;
+  }
+
+  .card{
+    position:relative;
+    overflow:hidden;
+    background: var(--card);
+    border: 1px solid var(--card-line);
+    border-radius: var(--radius);
+    padding: 16px 16px 16px 18px;
+    display:flex;
+    align-items:center;
+    gap: 14px;
+    animation: cardIn 0.28s ease both;
+  }
+  .card::before{
+    content:"";
+    position:absolute; left:0; top:0; bottom:0;
+    width: 4px;
+    background: var(--stripe, var(--sky));
+  }
+
+  @keyframes cardIn{
+    from{ opacity:0; transform: translateY(6px); }
+    to{ opacity:1; transform:none; }
+  }
+
+  .card .time-chip{
+    font-family:'JetBrains Mono', monospace;
+    font-weight: 700;
+    font-size: 0.78rem;
+    color: var(--board);
+    background: var(--stripe, var(--sky));
+    border-radius: 8px;
+    padding: 6px 9px;
+    white-space:nowrap;
+    flex-shrink:0;
+  }
+
+  .card .info{ flex:1; min-width:0; }
+  .card .subject-name{
+    font-weight:600;
+    font-size: 1rem;
+    word-break: break-word;
+  }
+
+  .card.done .subject-name{
+    color: var(--chalk-dim);
+    text-decoration: line-through;
+    text-decoration-color: rgba(159,179,166,0.6);
+  }
+  .card.done{ opacity: 0.72; }
+
+  .card .actions{ display:flex; align-items:center; gap:8px; flex-shrink:0; }
+
+  .done-btn{
+    font-family:'Inter', sans-serif;
+    font-size: 0.78rem;
+    font-weight: 700;
+    border-radius: 999px;
+    padding: 8px 14px;
+    cursor:pointer;
+    border: 1px solid rgba(244,241,234,0.25);
+    background: transparent;
+    color: var(--chalk);
+    white-space:nowrap;
+    transition: all 0.15s ease;
+  }
+  .done-btn:hover{ border-color: var(--yellow); color: var(--yellow); }
+  .card.done .done-btn{
+    background: rgba(159,179,166,0.15);
+    border-color: transparent;
+    color: var(--chalk-dim);
+  }
+
+  .delete-btn{
+    background:none;
+    border:none;
+    color: var(--chalk-dim);
+    font-size: 1.1rem;
+    line-height:1;
+    cursor:pointer;
+    padding: 4px 6px;
+    border-radius: 6px;
+  }
+  .delete-btn:hover{ color: var(--coral); background: rgba(242,121,92,0.12); }
+
+  .stamp{
+    position:absolute;
+    right: 14px;
+    top: 50%;
+    transform: translateY(-50%) rotate(-14deg) scale(0.6);
+    font-family:'Caveat', cursive;
+    font-weight:700;
+    font-size: 1.5rem;
+    color: var(--coral);
+    border: 3px solid var(--coral);
+    border-radius: 10px;
+    padding: 0 10px;
+    opacity: 0;
+    pointer-events:none;
+    mix-blend-mode: screen;
+  }
+  .card.stamp-in .stamp{
+    animation: stampPop 0.45s cubic-bezier(.36,1.6,.4,1) forwards;
+  }
+  @keyframes stampPop{
+    0%{ opacity:0; transform: translateY(-50%) rotate(-14deg) scale(2); }
+    60%{ opacity:0.9; transform: translateY(-50%) rotate(-14deg) scale(0.85); }
+    100%{ opacity:0.85; transform: translateY(-50%) rotate(-14deg) scale(1); }
+  }
+
+  /* ---------- Empty state ---------- */
+  .empty-state{
+    display:none;
+    text-align:center;
+    padding: 48px 20px;
+    border: 1px dashed var(--card-line);
+    border-radius: var(--radius);
+    color: var(--chalk-dim);
+  }
+  .empty-state.show{ display:block; }
+  .empty-state .big{
+    font-family:'Caveat', cursive;
+    font-size: 1.8rem;
+    color: var(--chalk);
+    display:block;
+    margin-bottom: 6px;
+  }
+
+  footer{
+    text-align:center;
+    color: var(--chalk-dim);
+    font-size: 0.72rem;
+    margin-top: 40px;
+    opacity: 0.7;
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    *{ animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
+  }
+
+  @media (max-width: 420px){
+    .add-form{ flex-direction:column; }
+    #timeInput{ flex-basis: auto; }
+    .add-form button{ width:100%; }
+  }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute">
+  <filter id="chalkRough">
+    <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" result="noise" seed="7"/>
+    <feDisplacementMap in="SourceGraphic" in2="noise" scale="2.2"/>
+  </filter>
+</svg>
+
+<div class="wrap">
+  <header class="hero">
+    <span class="eyebrow">Daily Schedule</span>
+    <h1 class="logo">Study Planner</h1>
+    <p class="subtitle">Add a subject, set the time, and mark it done once you've studied it.</p>
+
+    <div class="progress-wrap">
+      <svg class="progress-ring" viewBox="0 0 148 148">
+        <circle class="track" cx="74" cy="74" r="62"></circle>
+        <circle class="fill" id="progressFill" cx="74" cy="74" r="62"
+                stroke-dasharray="389.6" stroke-dashoffset="389.6"></circle>
+      </svg>
+      <div class="progress-label">
+        <div class="count"><span id="doneCount">0</span><small>/<span id="totalCount">0</span></small></div>
+        <div class="caption">done today</div>
+      </div>
+    </div>
+  </header>
+
+  <form id="addForm" class="add-form" novalidate>
+    <input id="subjectInput" type="text" placeholder="Subject name (e.g. Physics)" maxlength="40" required autocomplete="off">
+    <input id="timeInput" type="time" required>
+    <button type="submit">+ Add Subject</button>
+    <span class="form-error" id="formError">Please enter a subject name and a time.</span>
+  </form>
+
+  <div class="toolbar">
+    <div class="filters" id="filters">
+      <button data-filter="all" class="active">All</button>
+      <button data-filter="pending">Pending</button>
+      <button data-filter="done">Done</button>
+    </div>
+    <button id="clearDone" type="button">Clear done</button>
+  </div>
+
+  <ul class="subject-list" id="list"></ul>
+
+  <div class="empty-state" id="emptyState">
+    <span class="big">Nothing here yet</span>
+    Add your first subject above to build today's plan.
+  </div>
+
+  <footer>Your plan is saved on this device.</footer>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  var STORAGE_KEY = "studyPlannerSubjects";
+  var STRIPES = ["var(--sky)", "var(--coral)", "var(--yellow)", "var(--lilac)"];
+
+  var listEl = document.getElementById("list");
+  var emptyState = document.getElementById("emptyState");
+  var addForm = document.getElementById("addForm");
+  var subjectInput = document.getElementById("subjectInput");
+  var timeInput = document.getElementById("timeInput");
+  var formError = document.getElementById("formError");
+  var doneCountEl = document.getElementById("doneCount");
+  var totalCountEl = document.getElementById("totalCount");
+  var progressFill = document.getElementById("progressFill");
+  var filtersEl = document.getElementById("filters");
+  var clearDoneBtn = document.getElementById("clearDone");
+
+  var currentFilter = "all";
+  var subjects = loadSubjects();
+  var justMarkedId = null;
+
+  function loadSubjects(){
+    try{
+      var raw = window.localStorage.getItem(STORAGE_KEY);
+      if (!raw) return [];
+      var parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed)) return [];
+      return parsed.filter(function(s){
+        return s && typeof s.id === "string" && typeof s.name === "string" && typeof s.time === "string";
+      });
+    } catch(e){
+      return [];
+    }
+  }
+
+  function saveSubjects(){
+    try{
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(subjects));
+    } catch(e){
+      /* storage unavailable (private mode / disabled) — app still works in-memory */
+    }
+  }
+
+  function makeId(){
+    return "s_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 8);
+  }
+
+  function formatTime(t){
+    var parts = t.split(":");
+    if (parts.length !== 2) return t;
+    var h = parseInt(parts[0], 10);
+    var m = parts[1];
+    var suffix = h >= 12 ? "PM" : "AM";
+    var h12 = h % 12;
+    if (h12 === 0) h12 = 12;
+    return h12 + ":" + m + " " + suffix;
+  }
+
+  function escapeHtml(str){
+    var div = document.createElement("div");
+    div.textContent = str;
+    return div.innerHTML;
+  }
+
+  function sortedSubjects(){
+    return subjects.slice().sort(function(a, b){
+      if (a.time === b.time) return 0;
+      return a.time < b.time ? -1 : 1;
+    });
+  }
+
+  function visibleSubjects(){
+    var sorted = sortedSubjects();
+    if (currentFilter === "pending") return sorted.filter(function(s){ return !s.done; });
+    if (currentFilter === "done") return sorted.filter(function(s){ return s.done; });
+    return sorted;
+  }
+
+  function render(){
+    var toShow = visibleSubjects();
+    listEl.innerHTML = "";
+
+    toShow.forEach(function(subject, idx){
+      var li = document.createElement("li");
+      li.className = "card" + (subject.done ? " done" : "");
+      if (subject.id === justMarkedId) li.className += " stamp-in";
+      li.style.setProperty("--stripe", STRIPES[idx % STRIPES.length]);
+      li.setAttribute("data-id", subject.id);
+
+      li.innerHTML =
+        '<span class="time-chip">' + formatTime(subject.time) + '</span>' +
+        '<div class="info"><div class="subject-name">' + escapeHtml(subject.name) + '</div></div>' +
+        '<div class="actions">' +
+          '<button type="button" class="done-btn" data-action="toggle">' + (subject.done ? "Done \u2713" : "Mark as Done") + '</button>' +
+          '<button type="button" class="delete-btn" data-action="delete" aria-label="Delete subject" title="Delete">\u2715</button>' +
+        '</div>' +
+        '<span class="stamp">DONE</span>';
+
+      listEl.appendChild(li);
+    });
+
+    justMarkedId = null;
+    emptyState.classList.toggle("show", toShow.length === 0);
+    updateProgress();
+  }
+
+  function updateProgress(){
+    var total = subjects.length;
+    var done = subjects.filter(function(s){ return s.done; }).length;
+    doneCountEl.textContent = done;
+    totalCountEl.textContent = total;
+
+    var circumference = 389.6;
+    var ratio = total === 0 ? 0 : done / total;
+    var offset = circumference - (circumference * ratio);
+    progressFill.style.strokeDashoffset = offset;
+  }
+
+  addForm.addEventListener("submit", function(e){
+    e.preventDefault();
+    var name = subjectInput.value.trim();
+    var time = timeInput.value;
+
+    if (!name || !time){
+      formError.classList.add("show");
+      return;
+    }
+    formError.classList.remove("show");
+
+    subjects.push({ id: makeId(), name: name, time: time, done: false });
+    saveSubjects();
+    subjectInput.value = "";
+    timeInput.value = "";
+    subjectInput.focus();
+    render();
+  });
+
+  subjectInput.addEventListener("input", function(){
+    formError.classList.remove("show");
+  });
+
+  listEl.addEventListener("click", function(e){
+    var btn = e.target.closest("button[data-action]");
+    if (!btn) return;
+    var card = e.target.closest("li.card");
+    var id = card && card.getAttribute("data-id");
+    if (!id) return;
+
+    var subject = subjects.find(function(s){ return s.id === id; });
+    if (!subject) return;
+
+    if (btn.dataset.action === "toggle"){
+      subject.done = !subject.done;
+      if (subject.done) justMarkedId = subject.id;
+      saveSubjects();
+      render();
+    } else if (btn.dataset.action === "delete"){
+      subjects = subjects.filter(function(s){ return s.id !== id; });
+      saveSubjects();
+      render();
+    }
+  });
+
+  filtersEl.addEventListener("click", function(e){
+    var btn = e.target.closest("button[data-filter]");
+    if (!btn) return;
+    currentFilter = btn.getAttribute("data-filter");
+    Array.prototype.forEach.call(filtersEl.querySelectorAll("button"), function(b){
+      b.classList.toggle("active", b === btn);
+    });
+    render();
+  });
+
+  clearDoneBtn.addEventListener("click", function(){
+    subjects = subjects.filter(function(s){ return !s.done; });
+    saveSubjects();
+    render();
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
